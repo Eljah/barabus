@@ -14,7 +14,7 @@ import static org.yomgaq.urmanrun.Barabus.*;
 
 /** Pre-render transparent static XYZ PNGs in compact indexed packs. No runtime routing or server. */
 final class Tiles {
- static final int SIZE=256,PACK=450_000,MIN_Z=8;
+ static final int SIZE=256,PACK=450_000,TILE_PACK=1_800_000,MIN_Z=8;
  record Mark(double x,double y,double x2,double y2,int argb,float width,boolean dot,int priority){}
  record Key(int x,int y){}
  static double wx(double lon,int z){return (lon+180)/360*(1L<<z)*SIZE;}
@@ -53,7 +53,7 @@ final class Tiles {
          else{g.setStroke(new BasicStroke(stroke,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));g.drawLine(x,y,x2,y2);}
        }g.dispose();
        ByteArrayOutputStream png=new ByteArrayOutputStream();ImageIO.write(im,"png",png);byte[] b=png.toByteArray();
-       if(pack.size()+b.length>PACK&&pack.size()>0){Files.write(folder.resolve(z+"-"+packNo+".bin"),pack.toByteArray());bytes+=pack.size();packNo++;pack.reset();}
+       if(pack.size()+b.length>TILE_PACK&&pack.size()>0){Files.write(folder.resolve(z+"-"+packNo+".bin"),pack.toByteArray());bytes+=pack.size();packNo++;pack.reset();}
        entries.set(k.x+"/"+k.y,arr(packNo,pack.size(),b.length));pack.write(b);tiles++;
      }
      if(pack.size()>0){Files.write(folder.resolve(z+"-"+packNo+".bin"),pack.toByteArray());bytes+=pack.size();}

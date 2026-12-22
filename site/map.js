@@ -33,13 +33,13 @@ let wmsFails=0;basemaps.wms.on('tileerror',()=>{if(++wmsFails===4&&$('base').val
 markerLayer.addTo(map);highlight.addTo(map);
 const cache=new Map(), indices=new Map(), details=new Map();
 async function get(url){let r=await fetch(url);if(!r.ok)throw Error(r.status+' '+url);return r}
-function buffered(url){if(!cache.has(url)){cache.set(url,get(url).then(r=>r.arrayBuffer()).catch(e=>{cache.delete(url);throw e}));if(cache.size>55)cache.delete(cache.keys().next().value)}return cache.get(url)}
+function buffered(url){if(!cache.has(url)){cache.set(url,get(url).then(r=>r.arrayBuffer()).catch(e=>{cache.delete(url);throw e}));if(cache.size>18)cache.delete(cache.keys().next().value)}return cache.get(url)}
 function index(layer){if(!indices.has(layer))indices.set(layer,get(ROOT+'tiles/'+layer+'/index.json').then(r=>r.json()).catch(e=>{indices.delete(layer);throw e}));return indices.get(layer)}
 async function zip(key){if(!details.has(key)){details.set(key,(async()=>{const paths=await get(ROOT+'details/'+key+'.parts.json').then(r=>r.json()), b=await Promise.all(paths.map(f=>get(ROOT+'details/'+f).then(r=>r.arrayBuffer())));const ds=new DecompressionStream('gzip');return new Response(new Blob(b).stream().pipeThrough(ds)).json()})().catch(e=>{details.delete(key);throw e}));if(details.size>3)details.delete(details.keys().next().value)}return details.get(key)}
 function recolor(ctx,limit){
  const im=ctx.getImageData(0,0,256,256),a=im.data;
  for(let i=0;i<a.length;i+=4){if(!a[i+3])continue;let r=a[i],g=a[i+1],band=Math.round(r/16)-1;
-  if(r===240){a[i]=112;a[i+1]=114;a[i+2]=121;continue}
+  if(r>=235){a[i]=112;a[i+1]=114;a[i+2]=121;continue}
   if(r===0&&g===192){a[i]=24;a[i+1]=49;a[i+2]=57;continue}
   let ok=band>=0&&band<thresholds.length&&thresholds[band]<=limit;
   a[i]=ok?15:220;a[i+1]=ok?145:45;a[i+2]=ok?82:44;
