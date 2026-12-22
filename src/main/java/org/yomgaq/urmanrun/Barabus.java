@@ -193,6 +193,7 @@ public final class Barabus {
  }
  public static void main(String[] a)throws Exception{
    if(a.length==1&&a[0].equals("--self-test")){SelfTest.run();return;}
+   if(a.length==4&&a[0].equals("stop-names")){StopNames.run(Path.of(a[1]),Path.of(a[2]),Path.of(a[3]));return;}
    if(a.length>0&&a[0].equals("routes")){Navi.fetch(Path.of(a[1]));return;}
    if(a.length>0&&a[0].equals("intervals")){org.yomgaq.crossings.StopIntervals.run(Path.of(a[1]),Path.of(a[2]),Path.of(a[3]));return;}
    if(a.length>0&&a[0].equals("tiles")){Tiles.run(Path.of(a[1]),Path.of(a[2]),Integer.parseInt(a[3]));return;}
