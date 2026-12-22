@@ -2,18 +2,62 @@
 const $=id=>document.getElementById(id), params=new URLSearchParams(location.search);
 let ROOT=location.pathname.startsWith('/yomgaq/')?'/barabus/':'./';
 // Match the KICU road layer's screen-space palette and stroke widths.
-const ROAD_STYLE=Object.freeze({ok:'#16824a',bad:'#861524',selectedOk:'#20d463',selectedBad:'#ff1736',width:4,selectedWidth:7,clickedWidth:11,opacity:.94});
+const ROAD_STYLE=Object.freeze({ok:'#16824a',bad:'#861524',selectedOk:'#20d463',selectedBad:'#ff1736',width:4,offset:4,selectedWidth:7,clickedWidth:11,opacity:.94});
 function roadColor(length,limit,selected=false){return length>limit?(selected?ROAD_STYLE.selectedBad:ROAD_STYLE.bad):(selected?ROAD_STYLE.selectedOk:ROAD_STYLE.ok)}
 function stopRadius(z){return z<14?2.5:z<16?3.5:4.5}
 // Join the precomputed pieces only when they are contiguous and belong to the same interval.
 // Never bridge gaps in the eligible KICU road network.
-function intervalRuns(pieces,limit){const within=[],outside=[];let id=-1,last=null,run=null;for(const p of pieces){const a=[p[1],p[0]],b=[p[3],p[2]],contiguous=last&&Math.abs(last[0]-a[0])<1e-9&&Math.abs(last[1]-a[1])<1e-9;if(p[4]!==id||!contiguous){run=[a,b];(p[5]>limit?outside:within).push(run)}else run.push(b);id=p[4];last=b}return {within,outside}}
+function intervalRuns(pieces,limit){
+ const within=[],outside=[],records=[];let id=-1,last=null,run=null,record=null;
+ for(const p of pieces){
+  const a=[p[1],p[0]],b=[p[3],p[2]],contiguous=last&&Math.abs(last[0]-a[0])<1e-9&&Math.abs(last[1]-a[1])<1e-9;
+  if(p[4]!==id||!contiguous){
+   run=[a,b];(p[5]>limit?outside:within).push(run);
+   record={points:run,pieces:[],south:a[0],north:a[0],west:a[1],east:a[1]};records.push(record);
+  }else run.push(b);
+  record.pieces.push(p);record.south=Math.min(record.south,b[0]);record.north=Math.max(record.north,b[0]);
+  record.west=Math.min(record.west,b[1]);record.east=Math.max(record.east,b[1]);id=p[4];last=b;
+ }
+ return {within,outside,records};
+}
+// Screen y increases downward: the right normal of (dx,dy) is (-dy,dx).
+// Keep the original vertex count (even coincident vertices) and cap sharp-join miters.
+function offsetPoints(points,offset=ROAD_STYLE.offset){
+ const normals=[];
+ for(let i=1;i<points.length;i++){const dx=points[i].x-points[i-1].x,dy=points[i].y-points[i-1].y,len=Math.hypot(dx,dy);normals.push(len>1e-9?{x:-dy/len,y:dx/len}:null)}
+ const next=[];let n=null;
+ for(let i=points.length-1;i>=0;i--){n=normals[i]||n;next[i]=n}
+ let prev=null;
+ return points.map((p,i)=>{
+  prev=normals[i-1]||prev;const following=next[i],a=prev||following,b=following||prev;
+  if(!a)return {x:p.x,y:p.y};
+  const mx=a.x+b.x,my=a.y+b.y,len=Math.hypot(mx,my);
+  if(len<1e-6)return {x:p.x+offset*b.x,y:p.y+offset*b.y};
+  const ux=mx/len,uy=my/len,scale=offset/Math.max(.5,ux*b.x+uy*b.y);
+  return {x:p.x+ux*scale,y:p.y+uy*scale};
+ });
+}
+function distSeg(p,a,b){let dx=b.x-a.x,dy=b.y-a.y,q=((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1);q=Math.max(0,Math.min(1,q));return Math.hypot(p.x-a.x-dx*q,p.y-a.y-dy*q)}
+// Use exactly the same shifted runs for hit-testing as for the visible strokes.
+function nearestOffsetPiece(records,p,project,bounds,radius=15){
+ let best=radius,found=null;
+ for(const r of records){
+  if(r.south>bounds.north||r.north<bounds.south||r.west>bounds.east||r.east<bounds.west)continue;
+  const shifted=offsetPoints(r.points.map(project));
+  for(let i=0;i<r.pieces.length;i++){
+   const d=distSeg(p,shifted[i],shifted[i+1]),s=r.pieces[i];
+   if(d<best-1e-6||(found&&Math.abs(d-best)<1e-6&&s[5]>found[5])){best=d;found=s}
+  }
+ }
+ return found;
+}
 
 const LANGS={
-tt:{subtitle:'Тукталышларга кадәр юл',access:'Җәяү җитү',spacing:'Тукталыш аралары',profile:'Юл челтәре',view:'Карта катламы',threshold:'Җәяү юл чиге',method:'Араларны исәпләү',intervalNorm:'Араның чиге',stops:'Гамәлдәге тукталышлар',opacity:'Катлам ачыклыгы',base:'Төп карта',none:'Төп картасыз',longest:'Иң озын аралар',methods:'Исәпләү ысуллары',projects:'YOMGAQ',loading:'Йөкләнә…',all:'Тротуар + юл кырые + туфрак',road:'Тротуар + юл кырые',soil:'Тротуар + туфрак',sidewalk:'Тротуар гына',car:'Автомобиль (чагыштыру)',catchment:'Иң якын тукталыш (төсләр)',distance:'Ераклык чиге (яшел / кызыл)',corridor:'Бер юнәлештәге барлык тукталышлар',route:'Һәр маршрут аерым',within:'Чик эчендә',outside:'Чиктән тыш',unreach:'Юл юк яки бәйләнмәгән',pt:'Тукталыш',sources:'OSM / Navi',weights:'Фатир-эквивалент',reachable:'Җитеп була',total:'Барлыгы',known:'Мәгълүм фатирлар',mean:'Уртача юл',connected:'Челтәрдә тукталыш',cat:'Йорт төре буенча норма',inter:'Маршрут аралары',bad:'Чиктән озынрак',metres:'м',pairs:'Тикшерелмәгән парлар',distanceNote:'Төсләр иң кыска юлның тукталыштан ераклыгын күрсәтә. Йорттагы авырлык подъездларга бүленә.',catchNote:'Бер төс — бер тукталыш. Калынлык — шул ботактан узучы фатир-эквивалентлар.',intervalNote:'Бер юнәлештәге маршрут буенча озынлык; юллар КИЧҮ кагыйдәсе белән сайланды. Кабатланган маршрутлар урам озынлыгы түгел.',carNote:'Автомобиль юлы — чагыштыру гына; җәяү нормасы кулланылмый.',loadFail:'Мәгълүматны йөкләп булмады',noData:'Бу урында исәпләнгән объект юк',house:'Йорт',door:'Керү',stop:'Тукталыш',from:'Башы',to:'Ахыры',length:'Ара',matched:'КИЧҮ юл өлеше',mode:'Маршрут',direction:'Юнәлеш',nearest:'Иң якын тукталыш',status:'Челтәргә бәйләнеш',withinNorm:'Чик эчендә',catalog:'Каталог',osm:'OSM',fallback:'Бер шартлы фатир',date:'OSM һәм транспорт срезы'},
-ru:{subtitle:'Доступность остановок',access:'До остановок',spacing:'Между остановками',profile:'Профиль сети',view:'Отображение',threshold:'Пешеходный порог',method:'Расчёт интервалов',intervalNorm:'Верхняя граница',stops:'Действующие остановки',opacity:'Прозрачность слоя',base:'Подложка',none:'Без подложки',longest:'Самые длинные интервалы',methods:'Методики',projects:'YOMGAQ',loading:'Загрузка…',all:'Тротуар + обочина + грунт',road:'Тротуар + обочина',soil:'Тротуар + грунт',sidewalk:'Только тротуар',car:'Автомобиль (сравнение)',catchment:'Ближайшая остановка (цвет)',distance:'Дальность пути (зелёный / красный)',corridor:'Все остановки попутного направления',route:'По каждому маршруту отдельно',within:'В пределах порога',outside:'Дальше порога',unreach:'Нет пути / не привязан',pt:'Остановка',sources:'OSM / Navi',weights:'Квартиро-эквиваленты',reachable:'Достижимы',total:'Всего',known:'Известный квартирный вес',mean:'Среднее расстояние',connected:'Привязанные остановки',cat:'В пределах порога по типу дома (оценка)',inter:'Интервалы на маршрутах',bad:'Длиннее порога',metres:'м',pairs:'Непроверенные пары',distanceNote:'Цвет участка меняется в точке достижения порога от остановки. Вес дома разделён между входами.',catchNote:'Один цвет — одна остановка. Толщина — квартирный вес, проходящий по ветви кратчайших путей.',intervalNote:'Длина вдоль направления движения. Классы дорог как в КИЧҮ. Повторяющиеся интервалы разных линий не равны уникальной длине улиц.',carNote:'Автомобильный путь — только сравнение; пешеходные нормативы неприменимы.',loadFail:'Не удалось загрузить данные',noData:'Нет рассчитанного объекта поблизости',house:'Дом',door:'Вход',stop:'Остановка',from:'Начало',to:'Конец',length:'Длина интервала',matched:'Часть на дорогах КИЧҮ',mode:'Маршрут',direction:'Направление',nearest:'Ближайшая остановка',status:'Привязка к сети',withinNorm:'В пределах порога',catalog:'Кодификатор',osm:'OSM',fallback:'Одна условная квартира',date:'Срез OSM / транспорта'},
-en:{subtitle:'Transit stop accessibility',access:'To stops',spacing:'Stop spacing',profile:'Network profile',view:'Map layer',threshold:'Walking limit',method:'Spacing model',intervalNorm:'Upper limit',stops:'Active stops',opacity:'Layer opacity',base:'Basemap',none:'No basemap',longest:'Longest intervals',methods:'Methodology',projects:'YOMGAQ',loading:'Loading…',all:'Sidewalk + verge + ground',road:'Sidewalk + verge',soil:'Sidewalk + ground',sidewalk:'Sidewalk only',car:'Car (comparison)',catchment:'Nearest stop (color)',distance:'Walking distance (green/red)',corridor:'All stops along travel direction',route:'Each route separately',within:'Within limit',outside:'Beyond limit',unreach:'Unreachable / unattached',pt:'Stop',sources:'OSM / Navi',weights:'Apartment equivalents',reachable:'Reachable',total:'Total',known:'Known flat weight',mean:'Mean distance',connected:'Connected stops',cat:'Within home-category limit (screening)',inter:'Route intervals',bad:'Above limit',metres:'m',pairs:'Unverified pairs',distanceNote:'A path changes color at the selected distance from its stop. Home weights are divided over entrances.',catchNote:'One color per stop; line width is apartment demand using the shortest-path branch.',intervalNote:'Length along the direction of travel. KICU road eligibility. Overlapping route intervals are not unique street length.',carNote:'Driving comparison only; walking standards do not apply.',loadFail:'Could not load data',noData:'No calculated object nearby',house:'House',door:'Entrance',stop:'Stop',from:'From',to:'To',length:'Interval length',matched:'On KICU roads',mode:'Route',direction:'Direction',nearest:'Nearest stop',status:'Network attachment',withinNorm:'Within limit',catalog:'Codificator',osm:'OSM',fallback:'One assumed flat',date:'OSM / transit snapshot'}
+tt:{subtitle:'Тукталышларга кадәр юл',access:'Җәяү җитү',spacing:'Тукталыш аралары',profile:'Юл челтәре',view:'Карта катламы',threshold:'Җәяү юл чиге',method:'Араларны исәпләү',intervalNorm:'Араның чиге',stops:'Гамәлдәге тукталышлар',opacity:'Катлам ачыклыгы',base:'Төп карта',none:'Төп картасыз',longest:'Иң озын аралар',methods:'Исәпләү ысуллары',projects:'YOMGAQ',loading:'Йөкләнә…',all:'Тротуар + юл кырые + туфрак',road:'Тротуар + юл кырые',soil:'Тротуар + туфрак',sidewalk:'Тротуар гына',car:'Автомобиль (чагыштыру)',catchment:'Иң якын тукталыш (төсләр)',distance:'Ераклык чиге (яшел / кызыл)',corridor:'Бер юнәлештәге барлык тукталышлар',route:'Һәр маршрут аерым',within:'Чик эчендә',outside:'Чиктән тыш',unreach:'Юл юк яки бәйләнмәгән',pt:'Тукталыш',sources:'OSM / Navi',weights:'Фатир-эквивалент',reachable:'Җитеп була',total:'Барлыгы',known:'Мәгълүм фатирлар',mean:'Уртача юл',connected:'Челтәрдә тукталыш',cat:'Йорт төре буенча норма',inter:'Маршрут аралары',bad:'Чиктән озынрак',metres:'м',pairs:'Тикшерелмәгән парлар',distanceNote:'Төсләр иң кыска юлның тукталыштан ераклыгын күрсәтә. Йорттагы авырлык подъездларга бүленә.',catchNote:'Бер төс — бер тукталыш. Калынлык — шул ботактан узучы фатир-эквивалентлар.',intervalNote:'Ара хәрәкәт юнәлеше буенча үлчәнә. Каршы юнәлешләр аерым сызыклар белән, хәрәкәтнең уң ягында күрсәтелә. Юллар КИЧҮ кагыйдәсе буенча сайлана. Кабатланган маршрутлар урам озынлыгы түгел.',carNote:'Автомобиль юлы — чагыштыру гына; җәяү нормасы кулланылмый.',loadFail:'Мәгълүматны йөкләп булмады',noData:'Бу урында исәпләнгән объект юк',house:'Йорт',door:'Керү',stop:'Тукталыш',from:'Башы',to:'Ахыры',length:'Ара',matched:'КИЧҮ юл өлеше',mode:'Маршрут',direction:'Юнәлеш',nearest:'Иң якын тукталыш',status:'Челтәргә бәйләнеш',withinNorm:'Чик эчендә',catalog:'Каталог',osm:'OSM',fallback:'Бер шартлы фатир',date:'OSM һәм транспорт срезы'},
+ru:{subtitle:'Доступность остановок',access:'До остановок',spacing:'Между остановками',profile:'Профиль сети',view:'Отображение',threshold:'Пешеходный порог',method:'Расчёт интервалов',intervalNorm:'Верхняя граница',stops:'Действующие остановки',opacity:'Прозрачность слоя',base:'Подложка',none:'Без подложки',longest:'Самые длинные интервалы',methods:'Методики',projects:'YOMGAQ',loading:'Загрузка…',all:'Тротуар + обочина + грунт',road:'Тротуар + обочина',soil:'Тротуар + грунт',sidewalk:'Только тротуар',car:'Автомобиль (сравнение)',catchment:'Ближайшая остановка (цвет)',distance:'Дальность пути (зелёный / красный)',corridor:'Все остановки попутного направления',route:'По каждому маршруту отдельно',within:'В пределах порога',outside:'Дальше порога',unreach:'Нет пути / не привязан',pt:'Остановка',sources:'OSM / Navi',weights:'Квартиро-эквиваленты',reachable:'Достижимы',total:'Всего',known:'Известный квартирный вес',mean:'Среднее расстояние',connected:'Привязанные остановки',cat:'В пределах порога по типу дома (оценка)',inter:'Интервалы на маршрутах',bad:'Длиннее порога',metres:'м',pairs:'Непроверенные пары',distanceNote:'Цвет участка меняется в точке достижения порога от остановки. Вес дома разделён между входами.',catchNote:'Один цвет — одна остановка. Толщина — квартирный вес, проходящий по ветви кратчайших путей.',intervalNote:'Длина вдоль направления движения. Встречные направления показаны раздельно, справа по ходу движения. Классы дорог как в КИЧҮ. Повторяющиеся интервалы разных линий не равны уникальной длине улиц.',carNote:'Автомобильный путь — только сравнение; пешеходные нормативы неприменимы.',loadFail:'Не удалось загрузить данные',noData:'Нет рассчитанного объекта поблизости',house:'Дом',door:'Вход',stop:'Остановка',from:'Начало',to:'Конец',length:'Длина интервала',matched:'Часть на дорогах КИЧҮ',mode:'Маршрут',direction:'Направление',nearest:'Ближайшая остановка',status:'Привязка к сети',withinNorm:'В пределах порога',catalog:'Кодификатор',osm:'OSM',fallback:'Одна условная квартира',date:'Срез OSM / транспорта'},
+en:{subtitle:'Transit stop accessibility',access:'To stops',spacing:'Stop spacing',profile:'Network profile',view:'Map layer',threshold:'Walking limit',method:'Spacing model',intervalNorm:'Upper limit',stops:'Active stops',opacity:'Layer opacity',base:'Basemap',none:'No basemap',longest:'Longest intervals',methods:'Methodology',projects:'YOMGAQ',loading:'Loading…',all:'Sidewalk + verge + ground',road:'Sidewalk + verge',soil:'Sidewalk + ground',sidewalk:'Sidewalk only',car:'Car (comparison)',catchment:'Nearest stop (color)',distance:'Walking distance (green/red)',corridor:'All stops along travel direction',route:'Each route separately',within:'Within limit',outside:'Beyond limit',unreach:'Unreachable / unattached',pt:'Stop',sources:'OSM / Navi',weights:'Apartment equivalents',reachable:'Reachable',total:'Total',known:'Known flat weight',mean:'Mean distance',connected:'Connected stops',cat:'Within home-category limit (screening)',inter:'Route intervals',bad:'Above limit',metres:'m',pairs:'Unverified pairs',distanceNote:'A path changes color at the selected distance from its stop. Home weights are divided over entrances.',catchNote:'One color per stop; line width is apartment demand using the shortest-path branch.',intervalNote:'Length along the direction of travel. Opposing directions are separate strokes, offset to the right of travel. KICU road eligibility. Overlapping route intervals are not unique street length.',carNote:'Driving comparison only; walking standards do not apply.',loadFail:'Could not load data',noData:'No calculated object nearby',house:'House',door:'Entrance',stop:'Stop',from:'From',to:'To',length:'Interval length',matched:'On KICU roads',mode:'Route',direction:'Direction',nearest:'Nearest stop',status:'Network attachment',withinNorm:'Within limit',catalog:'Codificator',osm:'OSM',fallback:'One assumed flat',date:'OSM / transit snapshot'}
 };
+let spacingRuns=[];
 let lang=LANGS[params.get('lang')]?params.get('lang'):'tt', mode=params.get('mode')==='spacing'?'spacing':'access', manifest, overlay, detail, selected, markerLayer=L.layerGroup(),highlight=L.layerGroup(), epoch=0;
 const t=k=>LANGS[lang][k]||k;
 const fmt=n=>Number(n).toLocaleString(lang==='tt'||lang==='ru'?'ru-RU':'en-US',{maximumFractionDigits:1});
@@ -40,6 +84,21 @@ let baseLayer=basemaps.xyz.addTo(map);
 $('base').onchange=()=>{if(baseLayer)map.removeLayer(baseLayer);baseLayer=basemaps[$('base').value];if(baseLayer)baseLayer.addTo(map).bringToBack()};
 const intervalPane=map.createPane('intervalPane');intervalPane.style.zIndex='420';intervalPane.style.pointerEvents='none';
 const intervalRenderer=L.canvas({pane:'intervalPane'});
+// Leaflet 1.9.4: project at full floating-point resolution, then offset in pixels.
+// Extend bounds with the displaced points so clipping and canvas redraws stay correct.
+function projectLayerPoint(latlng){return map.project(latlng,map.getZoom()).subtract(map.getPixelOrigin())}
+const DirectionalPolyline=L.Polyline.extend({
+ _projectLatlngs:function(latlngs,result,projectedBounds){
+  if(!latlngs.length)return;
+  if(latlngs[0] instanceof L.LatLng){
+   const ring=offsetPoints(latlngs.map(projectLayerPoint)).map(p=>L.point(p.x,p.y));
+   for(const p of ring)projectedBounds.extend(p);
+   result.push(ring);
+  }else for(const child of latlngs)this._projectLatlngs(child,result,projectedBounds);
+ }
+});
+function directedPolyline(lines,options){return new DirectionalPolyline(lines,{...options,smoothFactor:0})}
+
 const selectionPane=map.createPane('selectionPane');selectionPane.style.zIndex='550';selectionPane.style.pointerEvents='none';
 const selectionRenderer=L.canvas({pane:'selectionPane'});
 const stopPane=map.createPane('stopPane');stopPane.style.zIndex='560';const stopRenderer=L.svg({pane:'stopPane'});
@@ -93,13 +152,14 @@ function state(){
 }
 function intervalOverlay(d){
  const runs=intervalRuns(d.pieces,limit()),style={pane:'intervalPane',renderer:intervalRenderer,interactive:false,weight:ROAD_STYLE.width,opacity:Number($('opacity').value),lineCap:'round',lineJoin:'round'};
- // The same precomputed static geometry is drawn in screen pixels at every zoom (as in KICU).
- // Draw violations last so an overlapping shorter interval never hides a longer one.
- return L.featureGroup([L.polyline(runs.within,{...style,color:ROAD_STYLE.ok}),L.polyline(runs.outside,{...style,color:ROAD_STYLE.bad})]).addTo(map);
+ spacingRuns=runs.records;
+ // Each travel direction has its own right-offset 4px stroke. Only coincident
+ // same-direction violations override shorter intervals; opposite lanes remain distinct.
+ return L.featureGroup([directedPolyline(runs.within,{...style,color:ROAD_STYLE.ok}),directedPolyline(runs.outside,{...style,color:ROAD_STYLE.bad})]).addTo(map);
 }
 function setOverlayOpacity(){const value=Number($('opacity').value);if(overlay?.setOpacity)overlay.setOpacity(value);else if(overlay?.setStyle)overlay.setStyle({opacity:value})}
 async function refresh(){
- const tick=++epoch;highlight.clearLayers();selected=null;detail=null;map.closePopup();state();if(!manifest)return;
+ const tick=++epoch;highlight.clearLayers();selected=null;detail=null;spacingRuns=[];map.closePopup();state();if(!manifest)return;
  const p=$('profile').value,view=$('view').value,method=$('method').value,spacing=mode==='spacing';
  if(overlay){map.removeLayer(overlay);overlay=null}
  if(!spacing)overlay=new PackLayer(p+'-'+view,view==='distance'?limit():null,{maxNativeZoom:manifest.maxNativeZoom,maxZoom:19,minZoom:8,opacity:Number($('opacity').value),noWrap:true,zIndex:2}).addTo(map);
@@ -122,19 +182,20 @@ function selectInterval(i,zoom=false,latlng,clicked){
  if(!detail?.intervals)return;let r=detail.intervals[i],pieces=detail.pieces.filter(p=>p[4]===i),runs=intervalRuns(pieces,limit()),lines=[...runs.within,...runs.outside];
  map.closePopup();highlight.clearLayers();if(!lines.length)return;
  const style={pane:'selectionPane',renderer:selectionRenderer,interactive:false,color:roadColor(r.length,limit(),true),weight:ROAD_STYLE.selectedWidth,opacity:1};
- let l=L.polyline(lines,style).addTo(highlight);
- if(clicked)L.polyline([[clicked[1],clicked[0]],[clicked[3],clicked[2]]],{...style,weight:ROAD_STYLE.clickedWidth}).addTo(highlight);
+ let l=directedPolyline(lines,style).addTo(highlight);
+ if(clicked)directedPolyline([[clicked[1],clicked[0]],[clicked[3],clicked[2]]],{...style,weight:ROAD_STYLE.clickedWidth}).addTo(highlight);
  if(zoom)map.fitBounds(l.getBounds(),{padding:[35,35],maxZoom:16});
  const p=latlng||l.getBounds().getCenter();L.popup().setLatLng(p).setContent(content(r.number+' · '+r.from+' — '+r.to,[['length',fmt(r.length)+' '+t('metres')],['matched',fmt(r.matchedLength)+' '+t('metres')],['direction',r.direction],['status',r.length<=limit()?t('within'):t('outside')],['from',r.fromId],['to',r.toId]])).openOn(map)
 }
-function distSeg(p,a,b){let dx=b.x-a.x,dy=b.y-a.y,q=((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1);q=Math.max(0,Math.min(1,q));return Math.hypot(p.x-a.x-dx*q,p.y-a.y-dy*q)}
 map.on('click',e=>{
  if(!detail)return;const p=map.latLngToContainerPoint(e.latlng);let best=15,found=null;
  if(mode==='access'&&detail.homes){for(const h of detail.homes){
   if(Math.abs(h[4]-e.latlng.lat)>.01||Math.abs(h[3]-e.latlng.lng)>.02)continue;let d=p.distanceTo(map.latLngToContainerPoint([h[4],h[3]]));if(d<best){best=d;found=h}}
   if(found){const h=found,s=detail.stops[h[7]];L.popup().setLatLng([h[4],h[3]]).setContent(content(h[2]||h[0],[['house',h[0]],['door',h[1]],['weights',fmt(h[5])+' · '+t(h[6]==='codificator'?'catalog':h[6])],['nearest',s?.[1]||'—'],['length',h[8]<0?t('unreach'):fmt(h[8])+' '+t('metres')],['status',h[8]<0?t('unreach'):$('profile').value==='car'?t('reachable'):h[8]<=limit()?t('within'):t('outside')]])).openOn(map);return}
- }else if(mode==='spacing'&&detail.pieces){for(const s of detail.pieces){
-  if(Math.abs(s[1]-e.latlng.lat)>.02||Math.abs(s[0]-e.latlng.lng)>.03)continue;let d=distSeg(p,map.latLngToContainerPoint([s[1],s[0]]),map.latLngToContainerPoint([s[3],s[2]]));if(d<best){best=d;found=s}}
+ }else if(mode==='spacing'&&detail.pieces){
+  const lp=e.layerPoint||projectLayerPoint(e.latlng),margin=15+2*ROAD_STYLE.offset;
+  const nw=map.layerPointToLatLng(L.point(lp.x-margin,lp.y-margin)),se=map.layerPointToLatLng(L.point(lp.x+margin,lp.y+margin));
+  found=nearestOffsetPiece(spacingRuns,lp,projectLayerPoint,{north:nw.lat,south:se.lat,west:nw.lng,east:se.lng});
   if(found){selectInterval(found[4],false,e.latlng,found);return}
  }
  $('probe').hidden=false;$('probe').textContent=t('noData');setTimeout(()=>$('probe').hidden=true,1800)
@@ -145,3 +206,4 @@ $('opacity').oninput=setOverlayOpacity;$('showStops').onchange=refresh;
 $('lang').onchange=()=>{lang=$('lang').value;localize();state();refresh()};$('fold').onclick=()=>{$('controls').hidden=!$('controls').hidden;$('fold').textContent=$('controls').hidden?'+':'−';$('fold').setAttribute('aria-expanded',!$('controls').hidden)};
 localize();state();
 get(ROOT+'manifest.json').catch(()=>{ROOT='https://raw.githubusercontent.com/Eljah/barabus/gh-pages/';return get(ROOT+'manifest.json')}).then(r=>r.json()).then(m=>{manifest=m;$('date').textContent=t('date')+': '+(m.osmTimestamp||'')+' · '+(m.transportObservedAt||'');refresh()}).catch(e=>{$('status').textContent=t('loadFail');console.error(e)});
+
