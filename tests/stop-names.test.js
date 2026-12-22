@@ -7,6 +7,9 @@ assert.equal(d.schema,1);
 assert.equal(Object.keys(d.stops).length,d.stats.stops);
 assert.equal(Object.values(d.stops).filter(x=>x.tt).length,d.stats.tt);
 assert.equal(Object.values(d.stops).filter(x=>x.en).length,d.stats.en);
+assert.equal(Object.values(d.stops).filter(x=>!x.outsideStudyArea).length,d.stats.studyAreaStops);
+assert.equal(Object.values(d.stops).filter(x=>x.tt&&!x.outsideStudyArea).length,d.stats.studyAreaTt);
+for(const id of ['1639','1644'])assert.ok(d.stops[id].outsideStudyArea&&d.stops[id].en,'outside interval endpoint '+id);
 assert.equal(d.stats.exact+d.stats['base-name']+d.stats.ambiguous+d.stats.unmatched,d.stats.stops);
 for(const [id,s] of Object.entries(d.stops)){
  assert.ok(id&&s.ru);
@@ -31,7 +34,7 @@ assert.equal(ctx.stopLabel(297,'fallback'),d.stops['297'].ru);
 assert.equal(ctx.stopNameSource(297),'nameNavi');
 ctx.stopNames={};
 assert.equal(ctx.stopLabel(297,'fallback'),'fallback');
-assert.ok(map.includes("get('stop-names.json?v=1')"));
+assert.ok(map.includes("get('stop-names.json?v=2')"));
 for(const fragment of ['stopLabel(s[0],s[1])','stopLabel(v.fromId,v.from)','stopLabel(v.toId,v.to)','stopLabel(r.fromId,r.from)','stopLabel(r.toId,r.to)']){
  assert.ok(map.includes(fragment),fragment);
 }

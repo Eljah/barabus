@@ -123,7 +123,7 @@ function stopNameSource(id){
 }
 async function loadStopNames(){
  try{
-   const data=await get('stop-names.json?v=1').then(r=>r.json());
+   const data=await get('stop-names.json?v=2').then(r=>r.json());
    if(data.schema!==1||!data.stops||typeof data.stops!=='object')throw Error('Invalid stop-name dictionary');
    stopNames=data.stops;
  }catch(e){console.warn('Stop names unavailable, using original names',e)}

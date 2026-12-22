@@ -144,7 +144,10 @@ public final class StopNames {
     }
 
     public static void run(Path pbf, Path routes, Path output) throws Exception {
-        List<Barabus.Stop> stops = Barabus.stops(routes);
+        // Start with the exact same 1:1 positions as the accessibility generator.
+        Map<String, Barabus.Stop> stops = new TreeMap<>();
+        for (Barabus.Stop s : Barabus.stops(routes)) stops.put(s.id(), s);
+        Set<String> studyIds = Set.copyOf(stops.keySet());
         JsonNode routeData = Barabus.J.readTree(routes.toFile());
         Map<String, String> en = new HashMap<>();
         // The same confirmation and transport type conditions as Barabus.stops.
@@ -153,7 +156,16 @@ public final class StopNames {
                     || !Set.of("1", "2", "3").contains(r.path("tt_id").asText())) continue;
             for (JsonNode race : r.path("races")) for (JsonNode s : race.path("stopList")) {
                 String latin = s.path("st_title_en").asText("").strip();
-                if (!latin.isEmpty()) en.putIfAbsent(s.path("st_id").asText(), latin);
+                String id = s.path("st_id").asText();
+                if (!latin.isEmpty()) en.putIfAbsent(id, latin);
+                // The spacing analysis may display endpoints outside the walking bounding box.
+                double lon = s.path("st_long").asDouble(Double.NaN), lat = s.path("st_lat").asDouble(Double.NaN);
+                if (id.isBlank() || !Double.isFinite(lon) || !Double.isFinite(lat)) continue;
+                if (!studyIds.contains(id)) {
+                    Barabus.Stop prior = stops.putIfAbsent(id, new Barabus.Stop(id,s.path("st_title").asText(),lon,lat,new TreeSet<>()));
+                    if (prior != null && Geo.distance(prior.lon(),prior.lat(),lon,lat)>50)
+                        throw new java.io.IOException("Conflicting stop ID "+id);
+                }
             }
         }
         Map<String, List<Feature>> index = index(DataLoader.load(pbf));
@@ -168,17 +180,20 @@ public final class StopNames {
         provenance.put("maxDistanceMetres", MAX_METRES);
         ObjectNode names = root.putObject("stops");
         Map<String, Integer> counts = new TreeMap<>();
-        int english = 0;
-        for (Barabus.Stop s : stops) {
+        int english = 0, studyEnglish = 0, studyTatar = 0;
+        for (Barabus.Stop s : stops.values()) {
             ObjectNode o = names.putObject(s.id());
             o.put("ru", s.name());
+            boolean inStudy = studyIds.contains(s.id());
+            if (!inStudy) o.put("outsideStudyArea", true);
             String latin = en.get(s.id());
-            if (latin != null) { o.put("en", latin); english++; }
+            if (latin != null) { o.put("en", latin); english++; if (inStudy) studyEnglish++; }
             Match m = match(index, s.name(), s.lon(), s.lat());
             o.put("match", m.status());
             counts.merge(m.status(), 1, Integer::sum);
             if (m.display() != null) {
                 o.put("tt", m.display());
+                if (inStudy) studyTatar++;
                 o.set("osm", evidence(m.selected()));
             } else if (!m.conflicts().isEmpty()) {
                 // Record alternatives but never publish them as an assigned Tatar name.
@@ -188,6 +203,7 @@ public final class StopNames {
         }
         ObjectNode stats = root.putObject("stats");
         stats.put("stops", stops.size()); stats.put("en", english);
+        stats.put("studyAreaStops", studyIds.size()); stats.put("studyAreaEn", studyEnglish); stats.put("studyAreaTt", studyTatar);
         for (String key : List.of("exact","base-name","ambiguous","unmatched")) stats.put(key, counts.getOrDefault(key, 0));
         stats.put("tt", counts.getOrDefault("exact", 0) + counts.getOrDefault("base-name", 0));
         Files.createDirectories(output.toAbsolutePath().getParent());

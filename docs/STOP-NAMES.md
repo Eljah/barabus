@@ -6,7 +6,7 @@ Data sources are the pinned route JSON (Navi `st_title`, `st_title_en`) and the 
 
 The generator normalises abbreviations, order of street type words, case, ё/е and punctuation, checks compatible street types, and requires a matched name within 150 m of the active stop. For a stop ending in -1 or -2 it also tries the base name if the exact attempt has no candidates. All candidate Tatar values must agree. If they conflict, alternatives are retained for review and no Tatar display name is assigned. The matched OSM name is not necessarily the officially approved Tatar name.
 
-Snapshot results (2026-12-22): 1,430 positions, 1,427 non-empty Navi Latin names, 664 Tatar mappings (304 exact, 360 base-name); 17 conflicting, 749 unmatched.
+Snapshot results (2026-12-22): 1,430 positions inside the walking study area, 1,427 non-empty Navi Latin names, 664 Tatar mappings (304 exact, 360 base-name); 17 conflicting, 749 unmatched. Ten further Navi positions outside the study area are included for interval endpoints, with their original and Latin names; the complete dictionary contains 1,440 positions, 1,437 Latin names, and 664 Tatar mappings. The extra entries carry `outsideStudyArea: true` and do not change the walking statistics.
 
 Regenerate independently of the map calculations:
 ```sh
