@@ -1,0 +1,8 @@
+target/
+build/
+*.osm
+*.osm.gz
+*.pbf
+restricted14.json
+data/codificator-geo.json
+data/codificator-geo.json.gz

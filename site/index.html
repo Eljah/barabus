@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="tt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>BARABUS · Казан</title><link rel="icon" href="icon.svg"><link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="style.css"></head>
+<body><div id="map" aria-label="Map"></div>
+<aside id="panel"><header><img src="icon.svg" alt="" width="42" height="42"><div><h1>BARABUS</h1><small data-t="subtitle">Тукталышларга кадәр юл</small></div><select id="lang" aria-label="Language"><option value="tt">Татарча</option><option value="en">English</option><option value="ru">Русский</option></select><button id="fold" aria-label="Collapse panel" aria-expanded="true">−</button></header>
+<main id="controls"><div id="date" class="source"></div>
+<div class="switch"><button id="access" data-t="access" aria-pressed="true"></button><button id="spacing" data-t="spacing" aria-pressed="false"></button></div>
+<section id="accessControls"><label for="profile" data-t="profile"></label><select id="profile"></select><label for="view" data-t="view"></label><select id="view"></select><div id="walkingNorm"><label for="threshold" data-t="threshold"></label><select id="threshold"></select></div></section>
+<section id="intervalControls" hidden><label for="method" data-t="method"></label><select id="method"></select><label for="intervalNorm" data-t="intervalNorm"></label><select id="intervalNorm"></select></section>
+<section class="legend"><div id="legend"></div><div class="fine" id="note"></div></section>
+<section id="metrics" aria-live="polite"></section><section><label class="check"><input type="checkbox" id="showStops" checked><span data-t="stops"></span></label><label for="opacity" data-t="opacity"></label><input id="opacity" type="range" min="0.25" max="1" step=".05" value=".9"><label for="base" data-t="base"></label><select id="base"><option value="wms">OSM · WMS</option><option value="xyz">OpenStreetMap · XYZ</option><option value="none" data-t="none"></option></select></section>
+<section id="longest" hidden><h2 data-t="longest"></h2><ol id="list"></ol></section>
+<footer><a href="methods.html" id="methods" data-t="methods"></a> · <a href="https://github.com/Eljah/barabus" target="_blank" rel="noopener">GitHub</a> · <a href="../" data-t="projects">YOMGAQ</a></footer>
+</main></aside><div id="status" role="status" data-t="loading">Йөкләнә…</div>
+<div id="probe" hidden></div>
+<script src="leaflet.js"></script><script src="map.js"></script></body></html>

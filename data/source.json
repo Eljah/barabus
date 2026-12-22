@@ -1,0 +1,16 @@
+{
+  "osmTimestamp":"2026-12-21T00:01:58Z",
+  "osmSource":"https://download.openstreetmap.fr/extracts/russia/volga_federal_district/tatarstan_republic-latest.osm.pbf",
+  "upstreamPbfSha256":"d69fb3e1bdda3917a34a3563383b2d81120246a5827574d8ce54ac1f875a4dd8",
+  "snapshotPbfSha256":"7faecd07e8c6cbf1f431dc2e9b9761ab7f1cf9725ed952f46fca4b7ec8df4fa8",
+  "bbox":[48.7235616,55.5569494,49.4521040,55.9538704],
+  "osmNodes":1887698,"osmWays":290275,"osmRelations":8819,
+  "transportObservedAt":"2026-12-22T07:50:42.938759+03:00",
+  "transportSource":"https://navi.kazantransport.ru/index.html",
+  "transportSnapshotSha256":"1ed238ef718056befc7da415c2940b69e9c37ad28a385ebcf5a00e229b440c42",
+  "transportRoutes":76,"routesVehicleConfirmed":70,"routesScheduleConfirmed":6,"vehicleObservations":606,
+  "yomgaqCommit":"81087865fc1af61608f9988526bbccd2a1e9128f",
+  "urmanrunCommit":"2f6e3c4efbbfb5ff8df74aa18fea30abc6e1df2b",
+  "codificatorGitBlob":"55660c485c17e383ddec509666791e5b4be12b20",
+  "codificatorSha256":"2e907fc077d4d763932e1f673c29d0d02526de52ca68f3a75fe2f9a3719beb17"
+}
