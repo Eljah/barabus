@@ -77,6 +77,8 @@ function localize(){
  $('methods').href='methods.html?lang='+lang;
 }
 const map=L.map('map',{zoomControl:false,minZoom:8,maxZoom:19,preferCanvas:true}).setView([55.795,49.125],12);
+// Keep attribution text-only when the vendored Leaflet bundle is upgraded.
+map.attributionControl.setPrefix('<a href="https://leafletjs.com" title="A JavaScript library for interactive maps">Leaflet</a>');
 L.control.zoom({position:'topright'}).addTo(map);L.control.scale({imperial:false,position:'bottomright'}).addTo(map);
 // Both modes use exactly the same ad-free OSM XYZ basemap as KICU.
 const basemaps={xyz:L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'})};
